@@ -45,7 +45,7 @@ constexpr float PRESENT_DEPTH_REFRESHES = 2.0f;
 } // namespace
 
 CWinSystemAmlogicGLESContext::CWinSystemAmlogicGLESContext()
-: m_pGLContext(new CEGLContextUtils(EGL_PLATFORM_GBM_MESA, "EGL_EXT_platform_base"))
+  : CWinSystemEGL(EGL_PLATFORM_GBM_MESA, "EGL_EXT_platform_base")
 {
 }
 
@@ -66,25 +66,25 @@ bool CWinSystemAmlogicGLESContext::InitWindowSystem()
     return false;
   }
 
-  if (!m_pGLContext->CreatePlatformDisplay(m_amlGBMUtils->GetDevice(), m_amlGBMUtils->GetDevice()))
+  if (!m_eglContext.CreatePlatformDisplay(m_amlGBMUtils->GetDevice(), m_amlGBMUtils->GetDevice()))
   {
-    m_pGLContext->Destroy();
+    m_eglContext.Destroy();
     return false;
   }
 
-  if (!m_pGLContext->InitializeDisplay(EGL_OPENGL_ES_API))
+  if (!m_eglContext.InitializeDisplay(EGL_OPENGL_ES_API))
   {
-    m_pGLContext->Destroy();
+    m_eglContext.Destroy();
     return false;
   }
 
   EGLint renderableType{EGL_OPENGL_ES3_BIT};
-  if (!m_pGLContext->ChooseConfig(renderableType))
+  if (!m_eglContext.ChooseConfig(renderableType))
   {
     renderableType = EGL_OPENGL_ES2_BIT;
-    if (!m_pGLContext->ChooseConfig(renderableType))
+    if (!m_eglContext.ChooseConfig(renderableType))
     {
-      m_pGLContext->Destroy();
+      m_eglContext.Destroy();
       return false;
     }
   }
@@ -92,9 +92,9 @@ bool CWinSystemAmlogicGLESContext::InitWindowSystem()
   CEGLAttributesVec contextAttribs;
   contextAttribs.Add({{EGL_CONTEXT_CLIENT_VERSION, (renderableType == EGL_OPENGL_ES3_BIT) ? 3 : 2}});
 
-  if (!m_pGLContext->CreateContext(contextAttribs))
+  if (!m_eglContext.CreateContext(contextAttribs))
   {
-    m_pGLContext->Destroy();
+    m_eglContext.Destroy();
     return false;
   }
 
@@ -117,8 +117,8 @@ bool CWinSystemAmlogicGLESContext::DestroyWindowSystem()
     m_amlDisplay->aml_set_drmDevice_active(false);
   }
 
-  m_pGLContext->DestroyContext();
-  m_pGLContext->Destroy();
+  m_eglContext.DestroyContext();
+  m_eglContext.Destroy();
   return CWinSystemAmlogic::DestroyWindowSystem();
 }
 
@@ -232,7 +232,7 @@ bool CWinSystemAmlogicGLESContext::CreateNewWindow(const std::string& name,
     return false;
   }
 
-  uint32_t format = m_pGLContext->GetConfigAttrib(EGL_NATIVE_VISUAL_ID);
+  uint32_t format = m_eglContext.GetConfigAttrib(EGL_NATIVE_VISUAL_ID);
   if (!m_amlGBMUtils->CreateSurface(res.iWidth, res.iHeight, format))
   {
     CLog::Log(LOGDEBUG, "CWinSystemAmlogicGLESContext::{} - failed to create GBM surface", __FUNCTION__);
@@ -240,7 +240,7 @@ bool CWinSystemAmlogicGLESContext::CreateNewWindow(const std::string& name,
     return false;
   }
 
-  if (!m_pGLContext->CreatePlatformSurface(
+  if (!m_eglContext.CreatePlatformSurface(
           m_amlGBMUtils->GetSurface(),
           reinterpret_cast<EGLNativeWindowType>(m_amlGBMUtils->GetSurface())))
   {
@@ -249,7 +249,7 @@ bool CWinSystemAmlogicGLESContext::CreateNewWindow(const std::string& name,
     return false;
   }
 
-  if (!m_pGLContext->BindContext())
+  if (!m_eglContext.BindContext())
   {
     DestroyWindow();
     return false;
@@ -275,7 +275,7 @@ bool CWinSystemAmlogicGLESContext::CreateNewWindow(const std::string& name,
 
 bool CWinSystemAmlogicGLESContext::DestroyWindow()
 {
-  m_pGLContext->DestroySurface();
+  m_eglContext.DestroySurface();
   return CWinSystemAmlogic::DestroyWindow();
 }
 
@@ -296,7 +296,7 @@ bool CWinSystemAmlogicGLESContext::SetFullScreen(bool fullScreen, RESOLUTION_INF
 
 void CWinSystemAmlogicGLESContext::SetVSyncImpl(bool enable)
 {
-  if (!m_pGLContext->SetVSync(enable))
+  if (!m_eglContext.SetVSync(enable))
   {
     CLog::Log(LOGERROR, "{},Could not set egl vsync", __FUNCTION__);
   }
@@ -306,7 +306,7 @@ void CWinSystemAmlogicGLESContext::PresentRender(bool rendered, bool videoLayer)
 {
   if (IsHotplugPending() || !IsPresentationReady())
   {
-    if (rendered && m_pGLContext->TrySwapBuffers())
+    if (rendered && m_eglContext.TrySwapBuffers())
       m_amlGBMUtils->LockFrontBuffer(m_amlDisplay->aml_get_Device_handle());
 
     KODI::TIME::Sleep(10ms);
@@ -332,7 +332,7 @@ void CWinSystemAmlogicGLESContext::PresentRender(bool rendered, bool videoLayer)
 
     // Ignore errors - eglSwapBuffers() sometimes fails during modeswaps on AML,
     // there is probably nothing we can do about it
-    m_pGLContext->TrySwapBuffers();
+    m_eglContext.TrySwapBuffers();
 
 #if defined(EGL_ANDROID_native_fence_sync) && defined(EGL_KHR_fence_sync)
     if (m_eglFence)
@@ -720,26 +720,6 @@ void CWinSystemAmlogicGLESContext::CompositeGui()
 
   m_compositeShader->Disable();
   SetViewPort(viewPort);
-}
-
-EGLDisplay CWinSystemAmlogicGLESContext::GetEGLDisplay() const
-{
-  return m_pGLContext->GetEGLDisplay();
-}
-
-EGLSurface CWinSystemAmlogicGLESContext::GetEGLSurface() const
-{
-  return m_pGLContext->GetEGLSurface();
-}
-
-EGLContext CWinSystemAmlogicGLESContext::GetEGLContext() const
-{
-  return m_pGLContext->GetEGLContext();
-}
-
-EGLConfig  CWinSystemAmlogicGLESContext::GetEGLConfig() const
-{
-  return m_pGLContext->GetEGLConfig();
 }
 
 std::unique_ptr<CVideoSync> CWinSystemAmlogicGLESContext::GetVideoSync(CVideoReferenceClock *clock)
