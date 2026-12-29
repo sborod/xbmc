@@ -15,6 +15,7 @@
 #include "utils/EGLUtils.h"
 #include "utils/GlobalsHandling.h"
 #include "utils/StreamDetails.h"
+#include "windowing/linux/WinSystemEGL.h"
 
 #include <mutex>
 
@@ -25,7 +26,9 @@ namespace WINDOWING
 namespace AML
 {
 
-class CWinSystemAmlogicGLESContext : public CWinSystemAmlogic, public CRenderSystemGLES
+class CWinSystemAmlogicGLESContext : public CWinSystemAmlogic,
+                                     public CRenderSystemGLES,
+                                     public KODI::WINDOWING::LINUX::CWinSystemEGL
 {
 public:
   CWinSystemAmlogicGLESContext();
@@ -65,16 +68,11 @@ public:
   HdrCompositeVideo GetHdrCompositeVideo() override;
   bool GuiWillRender() const override { return m_guiWillRender; }
 
-  EGLDisplay GetEGLDisplay() const;
-  EGLSurface GetEGLSurface() const;
-  EGLContext GetEGLContext() const;
-  EGLConfig  GetEGLConfig() const;
 protected:
   void SetVSyncImpl(bool enable) override;
   void PresentRenderImpl(bool rendered) override {};
 
 private:
-  std::unique_ptr<CEGLContextUtils> m_pGLContext;
   StreamHdrType m_hdrType = StreamHdrType::HDR_TYPE_NONE;
   uint64_t m_presentStepSeen{0};
   bool m_modeSwitchFallback{false};
